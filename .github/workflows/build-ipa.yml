@@ -10,13 +10,40 @@ on:
       runner:
         description: 'Runner label (macos-latest, or macos-15-intel when the Apple-chip Macs are full)'
         default: macos-latest
+  # GitHub's Macs were full on 15 Dec (every lane timed out for hours). Julia's
+  # yes, 11:08: every hour a tiny Linux check asks "is there a Door.ipa for the
+  # newest commit yet?" and only lines up for a Mac if not. Once one exists, the
+  # hourly checks cost next to nothing and no Mac builds run until a new commit.
+  schedule:
+    - cron: '23 * * * *'
+
+permissions:
+  contents: read
+  actions: read
 
 concurrency:
   group: build-ipa-${{ inputs.runner || 'macos-latest' }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  need:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.check.outputs.build }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          n=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=Door-ipa&per_page=100" \
+                -q '[.artifacts[] | select(.workflow_run.head_sha=="${{ github.sha }}" and .expired==false)] | length')
+          echo "Door.ipa artifacts for this commit: $n"
+          if [ "$n" = "0" ]; then echo "build=true" >> "$GITHUB_OUTPUT"; else echo "build=false" >> "$GITHUB_OUTPUT"; fi
+
   ios:
+    needs: need
+    if: needs.need.outputs.build == 'true'
     runs-on: ${{ inputs.runner || 'macos-latest' }}
     timeout-minutes: 30
     steps:
