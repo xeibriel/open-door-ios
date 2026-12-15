@@ -1,0 +1,43 @@
+# Codemagic: the second builder (CM, 15 Dec 2026). GitHub's Macs were unavailable
+# all day on the 15th; this builds the same unsigned Door.ipa on Codemagic's Macs.
+# Start it by hand in Codemagic (no automatic triggers), then download Door.ipa
+# from the build's Artifacts and install it with AltStore, same as always.
+workflows:
+  door-ipa:
+    name: Door.ipa (unsigned, for AltStore)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+      node: 22
+    scripts:
+      - name: Install
+        script: npm ci
+      - name: Sync Capacitor into the Xcode project
+        script: npx cap sync ios
+      - name: Show the toolchain
+        script: |
+          xcodebuild -version
+          sw_vers
+      - name: Build (unsigned)
+        script: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 60
+      - name: Package Door.ipa
+        script: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          test -n "$APP" || { echo "no .app was produced"; exit 1; }
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry Door.ipa Payload
+          ls -la Door.ipa
+    artifacts:
+      - Door.ipa
