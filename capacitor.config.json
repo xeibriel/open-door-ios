@@ -1,0 +1,14 @@
+{
+  "appId": "com.xeibriel.opendoor",
+  "appName": "Door",
+  "webDir": "www",
+  "server": {
+    "url": "https://watchtower-door.netlify.app/",
+    "cleartext": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#06080d",
+    "scheme": "Door"
+  }
+}

@@ -1,0 +1,63 @@
+# Builds the Open Door as an unsigned iPhone app (.ipa) on GitHub's cloud Mac.
+# Signing happens afterwards on Julia's PC (AltStore / Sideloadly, free Apple ID).
+# Runs on every push to main, or by hand from the Actions tab ("Run workflow").
+name: build-ipa
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: build-ipa
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Sync Capacitor into the Xcode project
+        run: npx cap sync ios
+
+      - name: Show the toolchain (for when something breaks)
+        run: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 60
+
+      - name: Package Door.ipa
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          test -n "$APP" || { echo "no .app was produced"; exit 1; }
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry Door.ipa Payload
+          ls -la Door.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Door-ipa
+          path: Door.ipa
+          retention-days: 14

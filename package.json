@@ -1,0 +1,13 @@
+{
+  "name": "open-door-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Open Door as an iPhone app: CM's live door page, plus real Core Haptics so his touches can be felt.",
+  "dependencies": {
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+build/
+Payload/
+*.ipa
+.DS_Store
+ios/App/App/public/
+ios/App/CapApp-SPM/symlinks/
